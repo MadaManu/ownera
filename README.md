@@ -110,21 +110,7 @@ Best for apps that already have entities, repositories, and Spring Security.
    }
    ```
 
-3. Make sure Ownable can resolve the object and the current user
-
-   **Resource loading**
-   - If you already use Spring Data repositories, Ownable can autodetect the entity `@Id` and build a resolver for you.
-   - Add a custom `ResourceResolver<T>` only when you need special loading logic.
-
-   **Owner detection**
-   - The default owner lookup uses reflection and works with `@Owner` or common field names.
-   - Override it with a custom `OwnerResolver` only when your model needs something more advanced.
-
-   **Current principal mapping**
-   - If your Spring Security principal implements `OwnablePrincipal`, you are done.
-   - Otherwise, register a `PrincipalOwnershipResolver<T>` for your principal type.
-
-4. Protect methods with `@Permit`
+3. Protect methods with `@Permit`
 
    ```java
    @GetMapping("/{id}")
@@ -133,6 +119,14 @@ Best for apps that already have entities, repositories, and Spring Security.
        return carService.getCar(id);
    }
    ```
+
+4. Run and verify
+
+   That's it for the happy path. In most Spring Boot + Spring Data + Spring Security
+   apps, no extra Ownable configuration is required.
+
+   If you need to customize resource loading, owner resolution, or principal mapping,
+   jump to [Configuration options](#configuration-options).
 
 ### Path B: Start from the example app
 
@@ -145,23 +139,25 @@ Run the example docs here: [`ownable-example/README.md`](ownable-example/README.
 
 ## Configuration options
 
-Ownable is designed to be flexible but opinionated:
+Need more than the happy path from Path A? Configure only what you need:
 
 - **Resource loading**
-  - Autodetected from Spring Data repositories when possible
-  - Or provided manually via `ResourceResolver<T>`
+  - **Default:** autodetected from Spring Data repositories when possible.
+  - **Override when needed:** register a custom `ResourceResolver<T>` for special loading rules.
 
 - **Resource owner detection**
-  - Default reflection-based detection via `@Owner`
-  - Or provide a custom `OwnerResolver`
+  - **Default:** reflection-based detection via `@Owner` (with sensible naming fallbacks).
+  - **Override when needed:** provide a custom `OwnerResolver`.
 
 - **Principal-to-owner mapping**
-  - Use `OwnablePrincipal` for the simplest path
-  - Or provide `PrincipalOwnershipResolver<T>` for any Spring Security principal type
+  - **Default:** if your principal implements `OwnablePrincipal`, mapping is automatic.
+  - **Override when needed:** provide a `PrincipalOwnershipResolver<T>` for your principal type.
 
 - **Identifier types**
-  - Owner IDs are handled as `String`
-  - Resource IDs remain whatever your application uses (`UUID`, `Long`, `String`, etc.)
+  - Owner IDs are handled as `String`.
+  - Resource IDs remain whatever your application uses (`UUID`, `Long`, `String`, etc.).
+
+If you are just getting started, go back to [Path A](#path-a-add-ownable-to-an-existing-spring-boot-app).
 
 ## Architecture
 
@@ -229,8 +225,6 @@ If you want to verify both modes from the command line:
 mvn -pl ownable-example -am test
 ```
 
-
-
 ## Key Design
 
 - Zero XML, 100% Java
@@ -243,6 +237,7 @@ mvn -pl ownable-example -am test
 ## Documentation
 
 - [Example App](ownable-example/README.md) - Full working example with tests
+- [CRUD Before/After Walkthrough](example.md) - Real-world migration example and required setup checklist
 
 ## Coming Soon
 
