@@ -1,0 +1,29 @@
+spring:
+  application:
+    name: ownable-example
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+        format_sql: true
+  datasource:
+    url: jdbc:h2:mem:testdb
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  h2:
+    console:
+      enabled: true
+
+# Enable Ownable
+ownable:
+  enabled: true
+
+logging:
+  level:
+    root: INFO
+    io.github.madamanu: DEBUG
+

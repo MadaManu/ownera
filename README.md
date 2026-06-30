@@ -1,2 +1,254 @@
-# ownera
-Know the owner, enforce the rules. 
+# Ownable - Object-Level Authorization for Spring Boot
+
+![Ownable Logo](assets/logo.png)
+
+> Spring Security protects endpoints.
+> 
+> **Ownable protects objects.**
+
+
+## The Problem
+
+Manual authorization checks are boilerplate:
+
+```java
+@GetMapping("/cars/{id}")
+public CarDto get(@PathVariable UUID id) {
+    Car car = carRepository.findById(id).orElseThrow();
+    
+    // ❌ Repeated in every method
+    if (!car.getOwnerId().equals(currentUser.getId())) {
+        throw new AccessDeniedException(...);
+    }
+    
+    return CarDto.fromEntity(car);
+}
+```
+
+## The Solution
+
+Declare authorization intent. Ownable handles the rest:
+
+```java
+@GetMapping("/cars/{id}")
+@Permit(action = "READ", resource = Car.class)
+public CarDto get(@PathVariable UUID id) {
+    // ✅ Automatic authorization
+    // User doesn't own? 403 Forbidden before your method runs
+    Car car = carRepository.findById(id).orElseThrow();
+    return CarDto.fromEntity(car);
+}
+```
+
+## Vision
+
+Spring Security answers: *"Can this authenticated user call this endpoint?"*
+
+**Ownable answers: "Can this authenticated user access THIS object?"**
+
+Ownable is a lightweight Spring Boot library that adds object-level (instance-level) authorization on top of Spring Security. It solves the missing layer between endpoint protection and business logic.
+
+## Philosophy
+
+- **Authentication** → Spring Security
+- **Endpoint Authorization** → Spring Security
+- **Object Authorization** → **Ownable**
+
+Ownable extends Spring Security, never replaces it.
+
+## Features
+
+- ✅ **Ownership-based authorization** - User may access if they own the object
+- ✅ **Annotation-driven** - `@Permit` replaces manual checks
+- ✅ **Zero configuration** - Works out-of-the-box
+- ✅ **Automatic resource resolution** - Loads via ResourceResolver
+- ✅ **Automatic owner detection** - Finds owner field via reflection
+- ✅ **Pipeline architecture** - Designed for extensibility
+- ✅ **Type-safe** - Full compile-time checking
+- ✅ **Spring Security integration** - Never replaces, only extends
+
+## Getting Started
+
+Choose the path that matches your project:
+
+### Path A: Add Ownable to an existing Spring Boot app
+
+Best for apps that already have entities, repositories, and Spring Security.
+
+1. Add the dependency
+
+   Ownable's Spring integration lives in the `ownable-spring` artifact, which
+   transitively brings in `ownable-core` and `ownable-annotations`.
+
+   Maven:
+
+   ```xml
+   <dependency>
+       <groupId>io.github.madamanu</groupId>
+       <artifactId>ownable-spring</artifactId>
+       <version>0.1.0-SNAPSHOT</version>
+   </dependency>
+   ```
+
+   Gradle:
+
+   ```gradle
+   dependencies {
+       implementation("io.github.madamanu:ownable-spring:0.1.0-SNAPSHOT")
+   }
+   ```
+
+2. Mark your entity as ownable
+
+   ```java
+   @Ownable
+   @Entity
+   public class Car {
+       @Owner
+       private String ownerId;
+       // ...
+   }
+   ```
+
+3. Make sure Ownable can resolve the object and the current user
+
+   **Resource loading**
+   - If you already use Spring Data repositories, Ownable can autodetect the entity `@Id` and build a resolver for you.
+   - Add a custom `ResourceResolver<T>` only when you need special loading logic.
+
+   **Owner detection**
+   - The default owner lookup uses reflection and works with `@Owner` or common field names.
+   - Override it with a custom `OwnerResolver` only when your model needs something more advanced.
+
+   **Current principal mapping**
+   - If your Spring Security principal implements `OwnablePrincipal`, you are done.
+   - Otherwise, register a `PrincipalOwnershipResolver<T>` for your principal type.
+
+4. Protect methods with `@Permit`
+
+   ```java
+   @GetMapping("/{id}")
+   @Permit(action = "READ", resource = Car.class)
+   public CarDto getCar(@PathVariable UUID id) {
+       return carService.getCar(id);
+   }
+   ```
+
+### Path B: Start from the example app
+
+Best for learning or for a quick proof of concept.
+
+- Default mode shows pure autodetection: Spring Data repository discovery + resource `@Id` detection + reflection-based owner lookup.
+- `custom` profile shows how to override Ownable defaults with explicit beans.
+
+Run the example docs here: [`ownable-example/README.md`](ownable-example/README.md)
+
+## Configuration options
+
+Ownable is designed to be flexible but opinionated:
+
+- **Resource loading**
+  - Autodetected from Spring Data repositories when possible
+  - Or provided manually via `ResourceResolver<T>`
+
+- **Resource owner detection**
+  - Default reflection-based detection via `@Owner`
+  - Or provide a custom `OwnerResolver`
+
+- **Principal-to-owner mapping**
+  - Use `OwnablePrincipal` for the simplest path
+  - Or provide `PrincipalOwnershipResolver<T>` for any Spring Security principal type
+
+- **Identifier types**
+  - Owner IDs are handled as `String`
+  - Resource IDs remain whatever your application uses (`UUID`, `Long`, `String`, etc.)
+
+## Architecture
+
+```
+Request
+  ↓
+Spring Security (Authentication)
+  ↓
+@Permit Detected
+  ↓
+Ownable Pipeline
+  ├─ ResourceLoadStep (load object)
+  ├─ OwnerResolutionStep (extract owner ID)
+  └─ OwnershipVerificationStep (user owns it?)
+  ↓
+Allow → Continue / Deny → 403
+```
+
+### Decisions and observability
+
+Every check resolves to an `AuthorizationDecision` (allow **or** deny) - denial is
+a recorded result, not an exception. The Spring layer maps a denied decision to
+Spring Security's `AccessDeniedException` (HTTP 403); `AccessDeniedException`
+remains the single HTTP boundary.
+
+To observe outcomes (audit logging, metrics, caching) without modifying the
+pipeline, register an `AuthorizationListener`. Its `onDecision` callback fires for
+every resolved decision:
+
+```java
+engine.addListener((context, decision) -> {
+    log.info("{} on {} -> {} ({})",
+        context.getAction(), context.getResourceType().getSimpleName(),
+        decision.isAllowed() ? "ALLOW" : "DENY", decision.reason());
+});
+```
+
+## Example Application
+
+See `ownable-example` for two runnable variants:
+- Default mode: pure autodetection (`@Id` + Spring Data repositories)
+- `custom` profile: explicit `ResourceResolver` and custom `OwnerResolver`
+
+Detailed steps: `ownable-example/README.md`
+
+Quick start:
+
+```bash
+mvn -pl ownable-example spring-boot:run
+
+# Custom mode
+mvn -pl ownable-example spring-boot:run -Dspring-boot.run.profiles=custom
+
+# Test authorization
+curl -u alice:alice123 http://localhost:8080/api/posts/[alice-post-id]
+# → 200 OK (Alice's own post)
+
+curl -u alice:alice123 http://localhost:8080/api/posts/[bob-post-id]
+# → 403 Forbidden (Bob's post)
+```
+
+If you want to verify both modes from the command line:
+
+```bash
+mvn -pl ownable-example -am test
+```
+
+
+
+## Key Design
+
+- Zero XML, 100% Java
+- Auto-configuration enabled
+- Annotation-driven
+- Type-safe with no magic
+- Minimal reflection
+- Pipeline architecture for extensibility
+
+## Documentation
+
+- [Example App](ownable-example/README.md) - Full working example with tests
+
+## Coming Soon
+
+- Action-based rules (READ vs UPDATE vs DELETE)
+- ACL-style ownership handling for owner / group / everyone
+- Built-in audit logging module (extension hook already available via `AuthorizationListener`)
+- Role-based rules
+- Sharing and delegation
+
