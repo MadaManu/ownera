@@ -1,5 +1,6 @@
 package io.github.madamanu.ownable.spring.resource;
 
+import io.github.madamanu.ownable.core.exception.OwnableFailedToConfigureException;
 import io.github.madamanu.ownable.core.resource.ResourceResolver;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,7 +43,8 @@ class ResourceResolverRegistryTest {
     void getResolverOrThrow_withUnregisteredType_shouldThrow() {
         assertThatThrownBy(() ->
                 registry.getResolverOrThrow(Integer.class)
-        ).isInstanceOf(IllegalArgumentException.class)
+        ).isInstanceOf(OwnableFailedToConfigureException.class)
+                .hasMessageContaining("RESOURCE_RESOLVER_NOT_REGISTERED")
                 .hasMessageContaining("No ResourceResolver registered");
     }
 

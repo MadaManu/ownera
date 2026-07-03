@@ -1,5 +1,6 @@
 package io.github.madamanu.ownable.core.engine;
 
+import io.github.madamanu.ownable.annotation.Ownable;
 import io.github.madamanu.ownable.core.owner.SubjectContext;
 import io.github.madamanu.ownable.core.owner.OwnerId;
 import io.github.madamanu.ownable.core.owner.OwnerResolver;
@@ -91,6 +92,31 @@ class AuthorizationEngineTest {
 
         assertThat(decision.isDenied()).isTrue();
         assertThat(decision.reason()).contains("does not own this");
+    }
+
+    @Test
+    void check_withOwnerAclAllowingAction_shouldAllow() {
+        AuthorizationDecision decision = engine.check(
+                "READ",
+                ReadOnlyResource.class,
+                UUID.randomUUID(),
+                new SubjectContext(TEST_OWNER_ID)
+        );
+
+        assertThat(decision.isAllowed()).isTrue();
+    }
+
+    @Test
+    void check_withOwnerAclDenyingAction_shouldDenyEvenIfUserOwnsResource() {
+        AuthorizationDecision decision = engine.check(
+                "DELETE",
+                ReadOnlyResource.class,
+                UUID.randomUUID(),
+                new SubjectContext(TEST_OWNER_ID)
+        );
+
+        assertThat(decision.isDenied()).isTrue();
+        assertThat(decision.reason()).contains("not allowed to perform action DELETE");
     }
 
     @Test
@@ -257,6 +283,10 @@ class AuthorizationEngineTest {
                 return true;
             }
         };
+    }
+
+    @Ownable(ownerActions = {"READ"})
+    private static final class ReadOnlyResource {
     }
 }
 

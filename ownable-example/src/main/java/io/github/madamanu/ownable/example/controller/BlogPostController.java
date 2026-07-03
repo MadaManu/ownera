@@ -1,6 +1,7 @@
 package io.github.madamanu.ownable.example.controller;
 
 import io.github.madamanu.ownable.annotation.Permit;
+import io.github.madamanu.ownable.example.controller.dto.BlogPostDto;
 import io.github.madamanu.ownable.example.model.BlogPost;
 import io.github.madamanu.ownable.example.repository.BlogPostRepository;
 import org.springframework.http.ResponseEntity;
@@ -30,7 +31,8 @@ public class BlogPostController {
     /**
      * Get a blog post.
      * 
-     * Authorization: User must own the post. Handled automatically by @Permit.
+     * Authorization: User must own the post and the action must be allowed by
+     * BlogPost's @Ownable(ownerActions = {...}) ACL. Handled automatically by @Permit.
      * 
      * Example:
      * - Alice gets her post: 200 OK
@@ -44,23 +46,6 @@ public class BlogPostController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    /**
-     * DTO for API responses.
-     */
-    public record BlogPostDto(
-            String id,
-            String title,
-            String content,
-            String createdAt
-    ) {
-        public static BlogPostDto fromEntity(BlogPost post) {
-            return new BlogPostDto(
-                    post.getId().toString(),
-                    post.getTitle(),
-                    post.getContent(),
-                    post.getCreatedAt().toString()
-            );
-        }
-    }
+
 }
 

@@ -1,5 +1,8 @@
 package io.github.madamanu.ownable.core.owner;
 
+import io.github.madamanu.ownable.core.exception.ErrorCodes;
+import io.github.madamanu.ownable.core.exception.OwnableFailedToValidateException;
+
 import java.util.Objects;
 import java.util.Optional;
 
@@ -45,7 +48,7 @@ public class OwnerId {
     private static String normalize(String value) {
         String normalized = Objects.requireNonNull(value, "value cannot be null").trim();
         if (normalized.isEmpty()) {
-            throw new IllegalArgumentException("value cannot be blank");
+            throw new OwnableFailedToValidateException(ErrorCodes.BLANK_OWNER_ID, "value cannot be blank");
         }
         return normalized;
     }

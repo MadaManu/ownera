@@ -2,6 +2,8 @@ package io.github.madamanu.ownable.spring.aop;
 
 import io.github.madamanu.ownable.annotation.Permit;
 import io.github.madamanu.ownable.core.engine.AuthorizationEngine;
+import io.github.madamanu.ownable.core.exception.ErrorCodes;
+import io.github.madamanu.ownable.core.exception.OwnableFailedToConfigureException;
 import io.github.madamanu.ownable.core.engine.steps.ResourceLoadStep;
 import io.github.madamanu.ownable.spring.resource.MethodParameterExtractor;
 import io.github.madamanu.ownable.spring.resource.ResourceResolverRegistry;
@@ -95,7 +97,8 @@ public class OwnableMethodInterceptor implements MethodInterceptor {
         );
 
         if (resourceId.isEmpty()) {
-            throw new IllegalStateException(
+            throw new OwnableFailedToConfigureException(
+                    ErrorCodes.RESOURCE_ID_NOT_EXTRACTED,
                     "Could not extract resource ID from method parameters for @Permit on method: " +
                             method.getName()
             );

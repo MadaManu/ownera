@@ -166,7 +166,7 @@ import io.github.madamanu.ownable.annotation.Ownable;
 import io.github.madamanu.ownable.annotation.Owner;
 
 @Entity
-@Ownable
+@Ownable(ownerActions = {"READ", "UPDATE", "DELETE"})
 public class ProjectDocument {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -297,14 +297,25 @@ What changed:
 
 ## Current action semantics (important)
 
-In the current MVP, `action` is captured and propagated but authorization is ownership-based for all actions.
+Ownable checks both:
+- ownership (`currentUser.id == resource.ownerId`)
+- owner ACL (`@Ownable(ownerActions = {...})`)
 
-So today:
-- `READ` => owner-only
-- `UPDATE` => owner-only
-- `DELETE` => owner-only
+Example:
+- `@Ownable(ownerActions = {"READ", "UPDATE"})`
+- `@Permit(action = "READ", ...)` => owner allowed
+- `@Permit(action = "DELETE", ...)` => owner denied (403)
 
-Future versions can differentiate action-specific policies.
+## Exception behavior (important)
+
+Ownable uses typed runtime exceptions with stable `ErrorCodes` values for
+configuration/validation/pipeline failures (for example, missing
+`ResourceResolver` or unresolved ownership context).
+
+At the HTTP boundary, authorization denials still surface as Spring Security
+`AccessDeniedException` (403).
+
+See the full catalog: [`docs/exception-codes.md`](exception-codes.md)
 
 ## Quick checklist for adoption
 

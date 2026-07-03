@@ -1,5 +1,6 @@
 package io.github.madamanu.ownable.spring.security;
 
+import io.github.madamanu.ownable.core.exception.OwnableFailedToConfigureException;
 import io.github.madamanu.ownable.core.owner.SubjectContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -87,7 +88,8 @@ class SpringSecurityOwnablePrincipalProviderTest {
     void getCurrentOwnershipContext_withoutAuthentication_shouldThrow() {
         assertThatThrownBy(() ->
                 provider.resolveCurrentOwnershipContext()
-        ).isInstanceOf(IllegalStateException.class)
+        ).isInstanceOf(OwnableFailedToConfigureException.class)
+                .hasMessageContaining("OWNERSHIP_CONTEXT_NOT_RESOLVED")
                 .hasMessageContaining("No OwnershipContext could be resolved");
     }
 
@@ -121,7 +123,8 @@ class SpringSecurityOwnablePrincipalProviderTest {
         SecurityContextHolder.setContext(new SecurityContextImpl(auth));
 
         assertThatThrownBy(() -> provider.resolveCurrentOwnershipContext())
-                .isInstanceOf(IllegalStateException.class)
+                .isInstanceOf(OwnableFailedToConfigureException.class)
+                .hasMessageContaining("OWNERSHIP_CONTEXT_NOT_RESOLVED")
                 .hasMessageContaining("Register a PrincipalOwnershipResolver");
     }
 

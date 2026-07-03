@@ -17,6 +17,12 @@
     <description>Object-level authorization domain logic</description>
 
     <dependencies>
+        <dependency>
+            <groupId>io.github.madamanu</groupId>
+            <artifactId>ownable-annotations</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
         <!-- Testing -->
         <dependency>
             <groupId>org.junit.jupiter</groupId>

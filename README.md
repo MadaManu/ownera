@@ -40,6 +40,17 @@ public CarDto get(@PathVariable UUID id) {
 }
 ```
 
+```java
+@Ownable(ownerActions = {"READ", "UPDATE"})
+@Entity
+public class Car {
+    @Owner
+    private String ownerId;
+}
+```
+
+`@Permit(action = "...")` is now evaluated against `@Ownable(ownerActions = {...})`.
+
 ## Vision
 
 Spring Security answers: *"Can this authenticated user call this endpoint?"*
@@ -59,6 +70,7 @@ Ownable extends Spring Security, never replaces it.
 ## Features
 
 - ✅ **Ownership-based authorization** - User may access if they own the object
+- ✅ **Owner action ACLs** - Restrict owner actions per resource type (`@Ownable(ownerActions = {...})`)
 - ✅ **Annotation-driven** - `@Permit` replaces manual checks
 - ✅ **Zero configuration** - Works out-of-the-box
 - ✅ **Automatic resource resolution** - Loads via ResourceResolver
@@ -101,7 +113,7 @@ Best for apps that already have entities, repositories, and Spring Security.
 2. Mark your entity as ownable
 
    ```java
-   @Ownable
+   @Ownable(ownerActions = {"READ", "UPDATE"})
    @Entity
    public class Car {
        @Owner
@@ -171,7 +183,7 @@ Spring Security (Authentication)
 Ownable Pipeline
   ├─ ResourceLoadStep (load object)
   ├─ OwnerResolutionStep (extract owner ID)
-  └─ OwnershipVerificationStep (user owns it?)
+  └─ OwnershipVerificationStep (user owns it + action allowed?)
   ↓
 Allow → Continue / Deny → 403
 ```
@@ -194,6 +206,18 @@ engine.addListener((context, decision) -> {
         decision.isAllowed() ? "ALLOW" : "DENY", decision.reason());
 });
 ```
+
+### Failure model and error codes
+
+Ownable throws typed runtime failures that all extend `OwnableFailureException`.
+Each one carries a stable code from `ErrorCodes`.
+
+- `OwnableFailedToValidateException` - invalid caller-provided values
+- `OwnableFailedToConfigureException` - missing/invalid framework setup
+- `OwnableInvalidPipelineStateException` - invalid internal pipeline state
+
+Access-denied outcomes remain decision-driven and are mapped at the Spring HTTP
+boundary to `AccessDeniedException` (403).
 
 ## Example Application
 
@@ -237,11 +261,11 @@ mvn -pl ownable-example -am test
 ## Documentation
 
 - [Example App](ownable-example/README.md) - Full working example with tests
-- [CRUD Before/After Walkthrough](example.md) - Real-world migration example and required setup checklist
+- [CRUD Before/After Walkthrough](docs/example.md) - Real-world migration example and required setup checklist
+- [Exception Codes](docs/exception-codes.md) - `ErrorCodes` catalog with causes and remediation guidance
 
 ## Coming Soon
 
-- Action-based rules (READ vs UPDATE vs DELETE)
 - ACL-style ownership handling for owner / group / everyone
 - Built-in audit logging module (extension hook already available via `AuthorizationListener`)
 - Role-based rules

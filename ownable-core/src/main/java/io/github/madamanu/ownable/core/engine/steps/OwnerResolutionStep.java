@@ -3,6 +3,8 @@ package io.github.madamanu.ownable.core.engine.steps;
 import io.github.madamanu.ownable.core.engine.AuthorizationContext;
 import io.github.madamanu.ownable.core.engine.AuthorizationStep;
 import io.github.madamanu.ownable.core.engine.AuthorizationDecision;
+import io.github.madamanu.ownable.core.exception.ErrorCodes;
+import io.github.madamanu.ownable.core.exception.OwnableInvalidPipelineStateException;
 import io.github.madamanu.ownable.core.owner.OwnerResolver;
 
 import java.util.Objects;
@@ -12,7 +14,7 @@ import java.util.Objects;
  * Extracts the owner ID from the loaded resource.
  * 
  * Records a DENIED decision if the resource has no identifiable owner.
- * Throws IllegalStateException for internal pipeline misconfiguration
+ * Throws OwnableInvalidPipelineStateException for internal pipeline misconfiguration
  * (e.g. the resource was not loaded by a previous step).
  */
 public class OwnerResolutionStep implements AuthorizationStep {
@@ -28,7 +30,8 @@ public class OwnerResolutionStep implements AuthorizationStep {
         Object resource = context.getLoadedResource();
         
         if (resource == null) {
-            throw new IllegalStateException(
+            throw new OwnableInvalidPipelineStateException(
+                    ErrorCodes.RESOURCE_NOT_LOADED_BEFORE_OWNER_RESOLUTION,
                     "Resource not loaded before owner resolution"
             );
         }

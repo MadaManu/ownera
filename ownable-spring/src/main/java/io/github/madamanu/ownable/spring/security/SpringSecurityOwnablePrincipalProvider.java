@@ -1,5 +1,7 @@
 package io.github.madamanu.ownable.spring.security;
 
+import io.github.madamanu.ownable.core.exception.ErrorCodes;
+import io.github.madamanu.ownable.core.exception.OwnableFailedToConfigureException;
 import io.github.madamanu.ownable.core.owner.SubjectContext;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -60,7 +62,8 @@ public class SpringSecurityOwnablePrincipalProvider implements OwnershipContextP
     @Override
     public SubjectContext resolveCurrentOwnershipContext() {
         return findCurrentOwnershipContext()
-                .orElseThrow(() -> new IllegalStateException(
+                .orElseThrow(() -> new OwnableFailedToConfigureException(
+                        ErrorCodes.OWNERSHIP_CONTEXT_NOT_RESOLVED,
                         "No OwnershipContext could be resolved from SecurityContext. " +
                         "Register a PrincipalOwnershipResolver for your Spring Security principal type."
                 ));

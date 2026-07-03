@@ -1,5 +1,8 @@
 package io.github.madamanu.ownable.core.model;
 
+import io.github.madamanu.ownable.core.exception.ErrorCodes;
+import io.github.madamanu.ownable.core.exception.OwnableFailedToValidateException;
+
 /**
  * Represents the type of action being performed on a protected resource.
  * The MVP only implements ownership-based authorization.
@@ -27,7 +30,10 @@ public enum Action {
                 return action;
             }
         }
-        throw new IllegalArgumentException("Unknown action: " + value);
+        throw new OwnableFailedToValidateException(
+                ErrorCodes.UNSUPPORTED_ACTION,
+                "Unknown action: " + value
+        );
     }
 }
 

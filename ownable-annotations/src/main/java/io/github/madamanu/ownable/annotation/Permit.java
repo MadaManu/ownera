@@ -30,8 +30,7 @@ public @interface Permit {
 
     /**
      * The action being performed on the resource.
-     * In the MVP, all actions are treated the same (ownership-based).
-     * Future versions will differentiate by action.
+     * This action is matched against the resource ACL defined in @Ownable.
      * 
      * @return the action type
      */

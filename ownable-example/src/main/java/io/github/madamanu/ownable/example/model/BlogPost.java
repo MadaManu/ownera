@@ -14,7 +14,7 @@ import java.util.UUID;
  * Example domain model: A blog post that can be owned by a user.
  */
 @Entity
-@Ownable
+@Ownable(ownerActions = {"READ"})
 public class BlogPost {
 
     @Id

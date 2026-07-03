@@ -1,5 +1,7 @@
 package io.github.madamanu.ownable.spring.resource;
 
+import io.github.madamanu.ownable.core.exception.ErrorCodes;
+import io.github.madamanu.ownable.core.exception.OwnableFailedToConfigureException;
 import io.github.madamanu.ownable.core.resource.ResourceResolver;
 
 import java.util.HashMap;
@@ -44,11 +46,12 @@ public class ResourceResolverRegistry {
      *
      * @param resourceType the resource type
      * @return the resolver
-     * @throws IllegalArgumentException if resolver not registered
+     * @throws OwnableFailedToConfigureException if resolver not registered
      */
     public ResourceResolver<?> getResolverOrThrow(Class<?> resourceType) {
         return getResolver(resourceType)
-                .orElseThrow(() -> new IllegalArgumentException(
+                .orElseThrow(() -> new OwnableFailedToConfigureException(
+                        ErrorCodes.RESOURCE_RESOLVER_NOT_REGISTERED,
                         "No ResourceResolver registered for type: " + resourceType.getName()
                 ));
     }

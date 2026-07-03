@@ -1,5 +1,6 @@
 package io.github.madamanu.ownable.spring.aop;
 
+import io.github.madamanu.ownable.annotation.Ownable;
 import io.github.madamanu.ownable.annotation.Permit;
 import io.github.madamanu.ownable.core.engine.AuthorizationEngine;
 import io.github.madamanu.ownable.core.engine.steps.OwnerResolutionStep;
@@ -219,6 +220,66 @@ class OwnableMethodInterceptorTest {
         assertThatNoException().isThrownBy(() -> proxy.protectedMethod(resourceId));
     }
 
+    @Test
+    void intercept_whenOwnerActionDeniedByAcl_shouldThrow() {
+        String userId = "alice";
+        UUID resourceId = UUID.randomUUID();
+        ReadOnlyResource resource = new ReadOnlyResource();
+
+        OwnablePrincipal principal = mock(OwnablePrincipal.class);
+        when(principal.getId()).thenReturn(userId);
+
+        Authentication auth = mock(Authentication.class);
+        when(auth.isAuthenticated()).thenReturn(true);
+        when(auth.getPrincipal()).thenReturn(principal);
+        SecurityContextHolder.setContext(new SecurityContextImpl(auth));
+
+        ResourceResolver<ReadOnlyResource> resourceResolver = new ResourceResolver<ReadOnlyResource>() {
+            @Override
+            public Optional<ReadOnlyResource> findById(Object id) {
+                if (id.equals(resourceId)) {
+                    return Optional.of(resource);
+                }
+                return Optional.empty();
+            }
+
+            @Override
+            public Class<ReadOnlyResource> getResourceType() {
+                return ReadOnlyResource.class;
+            }
+        };
+
+        OwnerResolver ownerResolver = new OwnerResolver() {
+            @Override
+            public Optional<OwnerId> resolveOwner(Object loadedResource) {
+                return Optional.of(new OwnerId(userId));
+            }
+
+            @Override
+            public boolean canResolve(Class<?> resourceType) {
+                return true;
+            }
+        };
+
+        AuthorizationEngine engine = new AuthorizationEngine();
+        engine.addStep(new OwnerResolutionStep(ownerResolver));
+        engine.addStep(new OwnershipVerificationStep());
+
+        ResourceResolverRegistry registry = new ResourceResolverRegistry();
+        registry.register(ReadOnlyResource.class, resourceResolver);
+
+        OwnableMethodInterceptor interceptor = new OwnableMethodInterceptor(engine, registry);
+
+        ReadOnlyService target = new ReadOnlyServiceImpl();
+        ProxyFactory factory = new ProxyFactory(target);
+        factory.addAdvice(interceptor);
+        ReadOnlyService proxy = (ReadOnlyService) factory.getProxy();
+
+        assertThatThrownBy(() -> proxy.delete(resourceId))
+                .isInstanceOf(AccessDeniedException.class)
+                .hasMessageContaining("not allowed to perform action DELETE");
+    }
+
     // Test fixtures
     interface TestService {
         String protectedMethod(UUID id);
@@ -230,6 +291,22 @@ class OwnableMethodInterceptorTest {
         public String protectedMethod(UUID id) {
             return "success";
         }
+    }
+
+    interface ReadOnlyService {
+        String delete(UUID id);
+    }
+
+    static class ReadOnlyServiceImpl implements ReadOnlyService {
+        @Override
+        @Permit(action = "DELETE", resource = ReadOnlyResource.class)
+        public String delete(UUID id) {
+            return "success";
+        }
+    }
+
+    @Ownable(ownerActions = {"READ"})
+    static class ReadOnlyResource {
     }
 }
 
