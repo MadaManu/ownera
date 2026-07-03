@@ -2,9 +2,6 @@ package io.github.madamanu.ownable.spring.aop;
 
 import io.github.madamanu.ownable.annotation.Ownable;
 import io.github.madamanu.ownable.annotation.Permit;
-import io.github.madamanu.ownable.core.engine.AuthorizationEngine;
-import io.github.madamanu.ownable.core.engine.steps.OwnerResolutionStep;
-import io.github.madamanu.ownable.core.engine.steps.OwnershipVerificationStep;
 import io.github.madamanu.ownable.core.owner.OwnerResolver;
 import io.github.madamanu.ownable.core.owner.OwnerId;
 import io.github.madamanu.ownable.core.owner.SubjectContext;
@@ -76,16 +73,12 @@ class OwnableMethodInterceptorTest {
             }
         };
 
-        // Setup engine and registry
-        AuthorizationEngine engine = new AuthorizationEngine();
-        engine.addStep(new OwnerResolutionStep(ownerResolver));
-        engine.addStep(new OwnershipVerificationStep());
-
+        // Setup registry
         ResourceResolverRegistry registry = new ResourceResolverRegistry();
         registry.register(String.class, resourceResolver);
 
         // Create interceptor
-        OwnableMethodInterceptor interceptor = new OwnableMethodInterceptor(engine, registry);
+        OwnableMethodInterceptor interceptor = new OwnableMethodInterceptor(ownerResolver, registry);
 
         // Create proxy with interceptor
         TestService target = new TestServiceImpl();
@@ -145,16 +138,12 @@ class OwnableMethodInterceptorTest {
             }
         };
 
-        // Setup engine and registry
-        AuthorizationEngine engine = new AuthorizationEngine();
-        engine.addStep(new OwnerResolutionStep(ownerResolver));
-        engine.addStep(new OwnershipVerificationStep());
-
+        // Setup registry
         ResourceResolverRegistry registry = new ResourceResolverRegistry();
         registry.register(String.class, resourceResolver);
 
         // Create interceptor
-        OwnableMethodInterceptor interceptor = new OwnableMethodInterceptor(engine, registry);
+        OwnableMethodInterceptor interceptor = new OwnableMethodInterceptor(ownerResolver, registry);
 
         // Create proxy with interceptor
         TestService target = new TestServiceImpl();
@@ -202,15 +191,11 @@ class OwnableMethodInterceptorTest {
             }
         };
 
-        AuthorizationEngine engine = new AuthorizationEngine();
-        engine.addStep(new OwnerResolutionStep(ownerResolver));
-        engine.addStep(new OwnershipVerificationStep());
-
         ResourceResolverRegistry registry = new ResourceResolverRegistry();
         registry.register(String.class, resourceResolver);
 
         OwnershipContextProvider ownershipContextProvider = () -> new SubjectContext(userId, "alice");
-        OwnableMethodInterceptor interceptor = new OwnableMethodInterceptor(engine, registry, ownershipContextProvider);
+        OwnableMethodInterceptor interceptor = new OwnableMethodInterceptor(ownerResolver, registry, ownershipContextProvider);
 
         TestService target = new TestServiceImpl();
         ProxyFactory factory = new ProxyFactory(target);
@@ -261,14 +246,10 @@ class OwnableMethodInterceptorTest {
             }
         };
 
-        AuthorizationEngine engine = new AuthorizationEngine();
-        engine.addStep(new OwnerResolutionStep(ownerResolver));
-        engine.addStep(new OwnershipVerificationStep());
-
         ResourceResolverRegistry registry = new ResourceResolverRegistry();
         registry.register(ReadOnlyResource.class, resourceResolver);
 
-        OwnableMethodInterceptor interceptor = new OwnableMethodInterceptor(engine, registry);
+        OwnableMethodInterceptor interceptor = new OwnableMethodInterceptor(ownerResolver, registry);
 
         ReadOnlyService target = new ReadOnlyServiceImpl();
         ProxyFactory factory = new ProxyFactory(target);
@@ -304,6 +285,7 @@ class OwnableMethodInterceptorTest {
             return "success";
         }
     }
+
 
     @Ownable(ownerActions = {"READ"})
     static class ReadOnlyResource {

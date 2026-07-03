@@ -5,7 +5,7 @@ import io.github.madamanu.ownable.core.owner.SubjectContext;
 import io.github.madamanu.ownable.core.owner.OwnerId;
 import io.github.madamanu.ownable.core.owner.OwnerResolver;
 import io.github.madamanu.ownable.core.engine.steps.OwnerResolutionStep;
-import io.github.madamanu.ownable.core.engine.steps.OwnershipVerificationStep;
+import io.github.madamanu.ownable.core.engine.steps.OwnerACLVerificationStep;
 import io.github.madamanu.ownable.core.engine.steps.ResourceLoadStep;
 import io.github.madamanu.ownable.core.resource.ResourceResolver;
 import org.junit.jupiter.api.BeforeEach;
@@ -38,7 +38,7 @@ class AuthorizationEngineTest {
         // Configure engine with test steps
         engine.addStep(new ResourceLoadStep(resourceResolver));
         engine.addStep(new OwnerResolutionStep(ownerResolver));
-        engine.addStep(new OwnershipVerificationStep());
+        engine.addStep(new OwnerACLVerificationStep());
     }
 
     @Test
@@ -81,7 +81,7 @@ class AuthorizationEngineTest {
         engine.clearSteps();
         engine.addStep(new ResourceLoadStep(resourceResolver));
         engine.addStep(new OwnerResolutionStep(ownerResolver));
-        engine.addStep(new OwnershipVerificationStep());
+        engine.addStep(new OwnerACLVerificationStep());
 
         AuthorizationDecision decision = engine.check(
                 "READ",
@@ -141,7 +141,7 @@ class AuthorizationEngineTest {
         engine.clearSteps();
         engine.addStep(new ResourceLoadStep(resourceResolver));
         engine.addStep(new OwnerResolutionStep(ownerResolver));
-        engine.addStep(new OwnershipVerificationStep());
+        engine.addStep(new OwnerACLVerificationStep());
 
         AuthorizationDecision decision = engine.check(
                 "READ",
@@ -187,7 +187,7 @@ class AuthorizationEngineTest {
         engine.clearSteps();
         engine.addStep(new ResourceLoadStep(resourceResolver));
         engine.addStep(new OwnerResolutionStep(ownerResolver));
-        engine.addStep(new OwnershipVerificationStep());
+        engine.addStep(new OwnerACLVerificationStep());
 
         RecordingListener listener = new RecordingListener();
         engine.addListener(listener);

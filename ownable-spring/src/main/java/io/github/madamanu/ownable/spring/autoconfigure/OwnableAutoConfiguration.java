@@ -1,8 +1,5 @@
 package io.github.madamanu.ownable.spring.autoconfigure;
 
-import io.github.madamanu.ownable.core.engine.AuthorizationEngine;
-import io.github.madamanu.ownable.core.engine.steps.OwnerResolutionStep;
-import io.github.madamanu.ownable.core.engine.steps.OwnershipVerificationStep;
 import io.github.madamanu.ownable.core.owner.OwnerResolver;
 import io.github.madamanu.ownable.core.owner.ReflectionOwnerResolver;
 import io.github.madamanu.ownable.core.resource.ResourceResolver;
@@ -34,6 +31,13 @@ import java.util.Map;
  * 1. Spring Security is on the classpath
  * 2. Spring AOP is available
  * 3. ownable.enabled property is not false (default: true)
+ * 
+ * Beans created:
+ * - ResourceResolverRegistry: auto-discovers resource resolvers from Spring Data repositories
+ * - OwnerResolver: reflection-based owner field detection from @Owner annotation
+ * - OwnershipContextProvider: Spring Security integration for current user lookup
+ * - OwnableMethodInterceptor: AOP interceptor that enforces @Permit authorization
+ * - Advisor: wires the interceptor to @Permit annotations
  * 
  * This allows developers to simply add the dependency and start using @Permit
  * without any manual bean registration.
@@ -124,24 +128,6 @@ public class OwnableAutoConfiguration {
                 new ReflectionOwnerResolver(ownerPropertyName);
     }
 
-    /**
-     * Create the authorization engine with all steps configured.
-     * Note: ResourceLoadStep is created dynamically during authorization with the correct resolver.
-     */
-    @Bean
-    @ConditionalOnMissingBean
-    public AuthorizationEngine authorizationEngine(
-            OwnerResolver ownerResolver
-    ) {
-        AuthorizationEngine engine = new AuthorizationEngine();
-
-        // Note: ResourceLoadStep is added dynamically in OwnableMethodInterceptor
-        // since we need the correct resolver based on the resource type being authorized
-        engine.addStep(new OwnerResolutionStep(ownerResolver));
-        engine.addStep(new OwnershipVerificationStep());
-
-        return engine;
-    }
 
     /**
      * Default principal resolver for users that implement OwnablePrincipal.
@@ -169,12 +155,12 @@ public class OwnableAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public OwnableMethodInterceptor ownableMethodInterceptor(
-            AuthorizationEngine authorizationEngine,
+            OwnerResolver ownerResolver,
             ResourceResolverRegistry resourceResolverRegistry,
             OwnershipContextProvider ownershipContextProvider
     ) {
         return new OwnableMethodInterceptor(
-                authorizationEngine,
+                ownerResolver,
                 resourceResolverRegistry,
                 ownershipContextProvider
         );

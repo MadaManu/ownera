@@ -5,6 +5,9 @@ import io.github.madamanu.ownable.core.engine.AuthorizationEngine;
 import io.github.madamanu.ownable.core.exception.ErrorCodes;
 import io.github.madamanu.ownable.core.exception.OwnableFailedToConfigureException;
 import io.github.madamanu.ownable.core.engine.steps.ResourceLoadStep;
+import io.github.madamanu.ownable.core.engine.steps.OwnerResolutionStep;
+import io.github.madamanu.ownable.core.engine.steps.OwnerACLVerificationStep;
+import io.github.madamanu.ownable.core.owner.OwnerResolver;
 import io.github.madamanu.ownable.spring.resource.MethodParameterExtractor;
 import io.github.madamanu.ownable.spring.resource.ResourceResolverRegistry;
 import io.github.madamanu.ownable.spring.security.OwnablePrincipalOwnershipResolver;
@@ -23,39 +26,61 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * AOP MethodInterceptor for @Permit annotations.
- * 
- * Intercepts method calls to:
- * 1. Extract the resource ID from parameters
- * 2. Create an authorization engine with the correct resolver
- * 3. Run authorization check
- * 4. Allow or deny based on decision
- */
+  * AOP MethodInterceptor for @Permit annotations.
+  * 
+  * <p>This interceptor handles resource-instance authorization checks for READ, UPDATE, and DELETE operations
+  * only (not CREATE). It enforces ownership-based access control at the method level.</p>
+  * 
+  * <p><b>How it works:</b></p>
+  * <ol>
+  *   <li>Detects @Permit annotations on method calls</li>
+  *   <li>Extracts the resource ID from method parameters</li>
+  *   <li>Builds an authorization engine with three steps:
+  *       <ul>
+  *         <li>ResourceLoadStep - loads the resource using the appropriate resolver</li>
+  *         <li>OwnerResolutionStep - extracts the owner ID from the loaded resource</li>
+  *   <li>OwnerACLVerificationStep - verifies the current user owns the resource and action is allowed by owner-level ACL</li>
+  *       </ul>
+  *   </li>
+  *   <li>Checks authorization and maps denial to HTTP 403</li>
+  * </ol>
+  * 
+  * <p><b>Why not CREATE?</b> When a resource is being created, it doesn't exist yet. Therefore,
+  * Ownable cannot verify ownership of a non-existent resource. Creation authorization belongs to
+  * the endpoint layer via Spring Security @PreAuthorize (e.g., @PreAuthorize("isAuthenticated()")).
+  * After creation, the application assigns the new instance to the current user as owner.
+  * See the example application for the pattern.</p>
+  * 
+  * <p><b>Contract:</b>
+  * - Spring Security gate: "Can you call this endpoint?" (authentication + coarse-grained checks)
+  * - Ownable @Permit gate: "Can you act on THIS specific resource?" (fine-grained instance-level)
+  * </p>
+  */
 public class OwnableMethodInterceptor implements MethodInterceptor {
 
-    private final AuthorizationEngine baseAuthorizationEngine;
+    private final OwnerResolver ownerResolver;
     private final ResourceResolverRegistry resourceResolverRegistry;
     private final MethodParameterExtractor parameterExtractor;
     private final OwnershipContextProvider ownershipContextProvider;
     private final ParameterNameDiscoverer parameterNameDiscoverer = new DefaultParameterNameDiscoverer();
 
     public OwnableMethodInterceptor(
-            AuthorizationEngine baseAuthorizationEngine,
+            OwnerResolver ownerResolver,
             ResourceResolverRegistry resourceResolverRegistry
     ) {
         this(
-                baseAuthorizationEngine,
+                ownerResolver,
                 resourceResolverRegistry,
                 new SpringSecurityOwnablePrincipalProvider(List.of(new OwnablePrincipalOwnershipResolver()))
         );
     }
 
     public OwnableMethodInterceptor(
-            AuthorizationEngine baseAuthorizationEngine,
+            OwnerResolver ownerResolver,
             ResourceResolverRegistry resourceResolverRegistry,
             OwnershipContextProvider ownershipContextProvider
     ) {
-        this.baseAuthorizationEngine = baseAuthorizationEngine;
+        this.ownerResolver = ownerResolver;
         this.resourceResolverRegistry = resourceResolverRegistry;
         this.ownershipContextProvider = ownershipContextProvider;
         this.parameterExtractor = new MethodParameterExtractor();
@@ -85,7 +110,7 @@ public class OwnableMethodInterceptor implements MethodInterceptor {
                 Optional.empty() : Optional.of(permit.param());
 
         // Extract resource ID from method parameters
-//         TODO - I don't like the way the params are extracted
+        //         TODO - I don't like the way the params are extracted
         String[] parameterNames = parameterNameDiscoverer.getParameterNames(targetMethod);
         Object[] parameterValues = invocation.getArguments();
 
@@ -104,24 +129,26 @@ public class OwnableMethodInterceptor implements MethodInterceptor {
             );
         }
 
+        Object resolvedResourceId = resourceId.get();
+
         // Get current authenticated user
         var currentAuthenticatedUser = ownershipContextProvider.resolveCurrentOwnershipContext();
 
-        // Get appropriate resource resolver
-        var resolver = resourceResolverRegistry.getResolverOrThrow(resourceType);
+        // Get appropriate resource resolver for this resource type
+        var resourceResolver = resourceResolverRegistry.getResolverOrThrow(resourceType);
 
-        // Create a temporary engine with the correct resolver for this resource type
-        AuthorizationEngine authorizer = new AuthorizationEngine();
-        authorizer.addStep(new ResourceLoadStep(resolver));
-        // Copy the steps from the base engine (owner resolution and verification)
-        authorizer.addSteps(baseAuthorizationEngine.getSteps());
+        // Build authorization engine with all steps for this request
+        AuthorizationEngine authorizationEngine = new AuthorizationEngine()
+                .addStep(new ResourceLoadStep(resourceResolver))
+                .addStep(new OwnerResolutionStep(ownerResolver))
+                .addStep(new OwnerACLVerificationStep());
 
         // Authorize: obtain the decision without exceptions, then translate a denial
         // into Spring Security's AccessDeniedException at this HTTP boundary.
-        var decision = authorizer.check(
+        var decision = authorizationEngine.check(
                 action,
                 resourceType,
-                resourceId.get(),
+                resolvedResourceId,
                 currentAuthenticatedUser
         );
 

@@ -27,6 +27,7 @@ public class OwnerResolutionStep implements AuthorizationStep {
 
     @Override
     public void execute(AuthorizationContext context) {
+
         Object resource = context.getLoadedResource();
         
         if (resource == null) {

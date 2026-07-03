@@ -4,13 +4,26 @@ import io.github.madamanu.ownable.core.exception.ErrorCodes;
 import io.github.madamanu.ownable.core.exception.OwnableFailedToValidateException;
 
 /**
- * Represents the type of action being performed on a protected resource.
- * The MVP only implements ownership-based authorization.
- * Future versions will use all action types for more granular control.
+ * Represents the type of action being performed on an existing protected resource.
+ * 
+ * <p><b>Design note:</b> CREATE is intentionally omitted. When a resource is created,
+ * there is no existing resource instance to authorize against. Creation authorization
+ * belongs to the endpoint layer via Spring Security @PreAuthorize (e.g., role-based
+ * "can any ADMIN create posts?" checks). Ownable handles instance-level authorization
+ * only (e.g., "can THIS user access THIS post?").</p>
+ * 
+ * <p>The lifecycle coordination:
+ * <ol>
+ *   <li>Spring Security: "Does current user have ADMIN role?" → @PreAuthorize</li>
+ *   <li>Application: Create instance with current user as owner</li>
+ *   <li>Ownable: For READ/UPDATE/DELETE → "Does current user own this instance?"</li>
+ * </ol>
+ * </p>
+ * 
+ * See the Ownable example application for a concrete pattern.
  */
 public enum Action {
     READ("read"),
-    CREATE("create"),
     UPDATE("update"),
     DELETE("delete");
 

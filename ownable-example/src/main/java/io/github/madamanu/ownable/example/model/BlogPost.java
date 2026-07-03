@@ -12,9 +12,15 @@ import java.util.UUID;
 
 /**
  * Example domain model: A blog post that can be owned by a user.
+ * 
+ * The @Ownable annotation specifies which actions owners are allowed to perform on this resource.
+ * Note: CREATE is not included because creation is handled by Spring Security at the endpoint level,
+ * not by Ownable at the resource level.
+ * 
+ * @see io.github.madamanu.ownable.example.controller.BlogPostController#createPost(CreateBlogPostRequest, Authentication)
  */
 @Entity
-@Ownable(ownerActions = {"READ"})
+@Ownable(ownerActions = {"READ", "UPDATE", "DELETE"})
 public class BlogPost {
 
     @Id

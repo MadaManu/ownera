@@ -38,7 +38,17 @@ public CarDto get(@PathVariable UUID id) {
     Car car = carRepository.findById(id).orElseThrow();
     return CarDto.fromEntity(car);
 }
-```
+
+@PostMapping
+@PreAuthorize("isAuthenticated()")  // ← Spring Security, not Ownable
+public ResponseEntity<CarDto> create(@RequestBody CreateCarRequest request, Authentication auth) {
+    // ✅ Spring Security checks authentication; Ownable handles READ/UPDATE/DELETE
+    // Create is endpoint-level gating; after creation, the app sets owner
+    AppUser user = (AppUser) auth.getPrincipal();
+    Car car = new Car(user.getId(), request.name());
+    carRepository.save(car);
+    return ResponseEntity.status(HttpStatus.CREATED).body(CarDto.fromEntity(car));
+}
 
 ```java
 @Ownable(ownerActions = {"READ", "UPDATE"})
@@ -51,6 +61,8 @@ public class Car {
 
 `@Permit(action = "...")` is now evaluated against `@Ownable(ownerActions = {...})`.
 
+**Note:** CREATE is intentionally omitted from Ownable. See [Philosophy](#philosophy) for why.
+
 ## Vision
 
 Spring Security answers: *"Can this authenticated user call this endpoint?"*
@@ -62,10 +74,35 @@ Ownable is a lightweight Spring Boot library that adds object-level (instance-le
 ## Philosophy
 
 - **Authentication** → Spring Security
-- **Endpoint Authorization** → Spring Security
-- **Object Authorization** → **Ownable**
+- **Endpoint Authorization** (Role-based, CREATE) → Spring Security
+- **Instance/Object Authorization** (Ownership, instance-level ACLs) → **Ownable**
 
 Ownable extends Spring Security, never replaces it.
+
+### Why CREATE is not in Ownable
+
+**TL;DR:** At creation time, there's no existing resource to authorize against.
+
+**The full story:**
+
+When you create a resource, it doesn't exist yet. Ownable verifies access to *existing* resources:
+- "Does Alice own THIS post?" → Ownable ✅
+- "Can Alice create ANY post?" → requires endpoint-level check → Spring Security ✅
+
+Example flow:
+```
+POST /cars
+  ↓
+@PreAuthorize("hasRole('USER')")  ← Spring Security: "Is user authenticated?"
+  ↓
+Application creates Car(owner=currentUser)
+  ↓
+GET /cars/{id}
+  ↓
+@Permit(action="READ", resource=Car)  ← Ownable: "Does user own THIS car?"
+```
+
+This separation keeps concerns clean: Spring Security handles coarse-grained policy ("who can do what?"), and Ownable handles fine-grained policy ("who owns what?").
 
 ## Features
 

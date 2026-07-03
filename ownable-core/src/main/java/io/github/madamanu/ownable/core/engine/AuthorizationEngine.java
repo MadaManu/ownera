@@ -7,19 +7,29 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Core authorization engine that orchestrates the pipeline.
+ * Core authorization engine that orchestrates the resource-instance authorization pipeline.
  * 
- * The pipeline is designed for extensibility:
+ * <p><b>Purpose:</b> This engine verifies whether a subject can perform a specific action
+ * on an existing resource instance, based on ownership and fine-grained ACLs. It does NOT
+ * handle coarse-grained access control (e.g., "can you create any BlogPost?"). That responsibility
+ * belongs to Spring Security at the endpoint/method level via @PreAuthorize annotations.</p>
+ * 
+ * <p><b>Contract with Spring Security:</b>
+ * - Spring Security gates: "Who are you? What roles do you have? Can you access this endpoint?"
+ * - Ownable engine gates: "Given endpoint access, can you interact with THIS specific resource?"
+ * </p>
+ * 
+ * <p>The pipeline is designed for extensibility:
  * - Each step can be replaced or extended
  * - New steps can be added
  * - Steps can be reordered
  * 
  * Pipeline flow:
- * 1. ResourceLoadStep - loads the resource
+ * 1. ResourceLoadStep - loads the resource from the resolver
  * 2. OwnerResolutionStep - extracts owner ID from resource
- * 3. OwnershipVerificationStep - verifies current user owns resource
+ * 3. OwnerACLVerificationStep - verifies current user owns resource and action is allowed by owner-level ACL
  *
- * Use {@link #check} to obtain the decision.
+ * <p>Use {@link #check} to obtain the decision without forcing exceptions.
  * Every check resolves to an {@link AuthorizationDecision} (allow or deny).
  *
  */

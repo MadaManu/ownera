@@ -23,6 +23,7 @@ public class ResourceLoadStep implements AuthorizationStep {
 
     @Override
     public void execute(AuthorizationContext context) {
+
         var maybeResource = resourceResolver.findById(context.getResourceId());
 
         if (maybeResource.isEmpty()) {

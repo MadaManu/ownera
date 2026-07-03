@@ -237,14 +237,15 @@ public class ProjectDocumentController {
     }
 
     @PostMapping
+    @Permit(action = "CREATE", resource = ProjectDocument.class)
     public ResponseEntity<ProjectDocumentDto> create(
             @RequestBody CreateDocumentRequest request,
             Authentication authentication
     ) {
         AppUser currentUser = (AppUser) authentication.getPrincipal();
 
-        // Create has no existing resource to authorize yet.
-        // You still assign owner when creating.
+        // CREATE is ACL-checked by @Permit even though the resource does not exist yet.
+        // You still assign owner when creating the new instance.
         ProjectDocument doc = new ProjectDocument();
         doc.setOwnerId(currentUser.getId());
         doc.setTitle(request.title());
